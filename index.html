@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>アジア+アフリカ 首都クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .choice-btn:focus { outline:3px solid #2563eb; outline-offset:2px; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+<div class="max-w-3xl mx-auto p-4">
+  <header class="mb-4">
+    <h1 class="text-2xl font-bold">アジア+アフリカ 首都クイズ</h1>
+    <p class="text-xs text-slate-500 mt-1">アジア 48 + アフリカ 54 = 計 102 カ国</p>
+  </header>
+
+  <section class="bg-white rounded-lg shadow p-4 mb-4" aria-label="設定">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <label class="text-sm">
+        <span class="block mb-1 font-medium">地域</span>
+        <select id="region" class="w-full border border-slate-300 rounded px-2 py-1">
+          <option value="all">両方</option>
+          <option value="asia">アジア</option>
+          <option value="africa">アフリカ</option>
+        </select>
+      </label>
+      <label class="text-sm">
+        <span class="block mb-1 font-medium">出題数</span>
+        <select id="count" class="w-full border border-slate-300 rounded px-2 py-1">
+          <option value="10">10問</option>
+          <option value="30">30問</option>
+          <option value="0">全問</option>
+        </select>
+      </label>
+      <div class="flex items-end">
+        <button id="start" class="bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1.5 text-sm w-full">出題開始</button>
+      </div>
+      <div class="flex items-end">
+        <button id="retry" class="bg-amber-600 hover:bg-amber-700 text-white rounded px-3 py-1.5 text-sm w-full" disabled>誤答リトライ</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="bg-white rounded-lg shadow p-4 mb-4" aria-label="進捗">
+    <div class="flex justify-between text-sm mb-1">
+      <span><span id="qIdx">0</span> / <span id="qTotal">0</span></span>
+      <span>正答率(直近30): <span id="rate">-</span></span>
+    </div>
+    <div class="w-full bg-slate-200 rounded h-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar-wrap">
+      <div id="bar" class="bg-blue-500 h-2 rounded" style="width:0%"></div>
+    </div>
+  </section>
+
+  <main id="quiz" class="bg-white rounded-lg shadow p-4 mb-4" aria-live="polite">
+    <div class="text-sm text-slate-500">「出題開始」を押してください。</div>
+  </main>
+
+  <section class="bg-white rounded-lg shadow p-4 mb-4" aria-label="弱点国">
+    <h2 class="font-bold mb-2">弱点国（誤答回数 TOP10）</h2>
+    <ol id="weak" class="text-sm list-decimal pl-5 space-y-0.5"></ol>
+  </section>
+
+  <section class="bg-white rounded-lg shadow p-4 mb-4" aria-label="履歴">
+    <h2 class="font-bold mb-2">学習履歴（直近30問）</h2>
+    <ul id="history" class="text-xs space-y-0.5 max-h-48 overflow-auto"></ul>
+    <button id="reset" class="mt-2 text-xs text-red-600 underline">履歴リセット</button>
+  </section>
+</div>
+
+<script>
+"use strict";
+// ===== データ =====
+const DATA = [
+  // アジア (48)
+  {n:"日本",c:"東京",r:"asia"},{n:"中国",c:"北京",r:"asia"},{n:"韓国",c:"ソウル",r:"asia"},
+  {n:"北朝鮮",c:"平壌",r:"asia"},{n:"モンゴル",c:"ウランバートル",r:"asia"},{n:"台湾",c:"台北",r:"asia"},
+  {n:"ベトナム",c:"ハノイ",r:"asia"},{n:"タイ",c:"バンコク",r:"asia"},{n:"マレーシア",c:"クアラルンプール",r:"asia"},
+  {n:"シンガポール",c:"シンガポール",r:"asia"},{n:"インドネシア",c:"ジャカルタ",r:"asia"},{n:"フィリピン",c:"マニラ",r:"asia"},
+  {n:"カンボジア",c:"プノンペン",r:"asia"},{n:"ラオス",c:"ビエンチャン",r:"asia"},{n:"ミャンマー",c:"ネピドー",r:"asia"},
+  {n:"ブルネイ",c:"バンダルスリブガワン",r:"asia"},{n:"東ティモール",c:"ディリ",r:"asia"},
+  {n:"インド",c:"ニューデリー",r:"asia"},{n:"パキスタン",c:"イスラマバード",r:"asia"},{n:"バングラデシュ",c:"ダッカ",r:"asia"},
+  {n:"スリランカ",c:"スリジャヤワルダナプラコッテ",r:"asia"},{n:"ネパール",c:"カトマンズ",r:"asia"},
+  {n:"ブータン",c:"ティンプー",r:"asia"},{n:"モルディブ",c:"マレ",r:"asia"},{n:"アフガニスタン",c:"カブール",r:"asia"},
+  {n:"カザフスタン",c:"アスタナ",r:"asia"},{n:"ウズベキスタン",c:"タシュケント",r:"asia"},{n:"トルクメニスタン",c:"アシガバート",r:"asia"},
+  {n:"キルギス",c:"ビシュケク",r:"asia"},{n:"タジキスタン",c:"ドゥシャンベ",r:"asia"},
+  {n:"イラン",c:"テヘラン",r:"asia"},{n:"イラク",c:"バグダッド",r:"asia"},{n:"サウジアラビア",c:"リヤド",r:"asia"},
+  {n:"アラブ首長国連邦",c:"アブダビ",r:"asia"},{n:"カタール",c:"ドーハ",r:"asia"},{n:"クウェート",c:"クウェート",r:"asia"},
+  {n:"バーレーン",c:"マナーマ",r:"asia"},{n:"オマーン",c:"マスカット",r:"asia"},{n:"イエメン",c:"サナア",r:"asia"},
+  {n:"ヨルダン",c:"アンマン",r:"asia"},{n:"レバノン",c:"ベイルート",r:"asia"},{n:"シリア",c:"ダマスカス",r:"asia"},
+  {n:"イスラエル",c:"エルサレム",r:"asia"},{n:"パレスチナ",c:"ラマッラ",r:"asia"},{n:"トルコ",c:"アンカラ",r:"asia"},
+  {n:"アゼルバイジャン",c:"バクー",r:"asia"},{n:"アルメニア",c:"エレバン",r:"asia"},{n:"ジョージア",c:"トビリシ",r:"asia"},
+  // アフリカ (54)
+  {n:"エジプト",c:"カイロ",r:"africa"},{n:"リビア",c:"トリポリ",r:"africa"},{n:"チュニジア",c:"チュニス",r:"africa"},
+  {n:"アルジェリア",c:"アルジェ",r:"africa"},{n:"モロッコ",c:"ラバト",r:"africa"},{n:"スーダン",c:"ハルツーム",r:"africa"},
+  {n:"南スーダン",c:"ジュバ",r:"africa"},{n:"エチオピア",c:"アディスアベバ",r:"africa"},{n:"エリトリア",c:"アスマラ",r:"africa"},
+  {n:"ジブチ",c:"ジブチ",r:"africa"},{n:"ソマリア",c:"モガディシュ",r:"africa"},
+  {n:"ケニア",c:"ナイロビ",r:"africa"},{n:"ウガンダ",c:"カンパラ",r:"africa"},{n:"タンザニア",c:"ドドマ",r:"africa"},
+  {n:"ルワンダ",c:"キガリ",r:"africa"},{n:"ブルンジ",c:"ギテガ",r:"africa"},
+  {n:"ナイジェリア",c:"アブジャ",r:"africa"},{n:"ガーナ",c:"アクラ",r:"africa"},{n:"コートジボワール",c:"ヤムスクロ",r:"africa"},
+  {n:"セネガル",c:"ダカール",r:"africa"},{n:"マリ",c:"バマコ",r:"africa"},{n:"ブルキナファソ",c:"ワガドゥグー",r:"africa"},
+  {n:"ニジェール",c:"ニアメ",r:"africa"},{n:"ベナン",c:"ポルトノボ",r:"africa"},{n:"トーゴ",c:"ロメ",r:"africa"},
+  {n:"リベリア",c:"モンロビア",r:"africa"},{n:"シエラレオネ",c:"フリータウン",r:"africa"},{n:"ギニア",c:"コナクリ",r:"africa"},
+  {n:"ギニアビサウ",c:"ビサウ",r:"africa"},{n:"ガンビア",c:"バンジュール",r:"africa"},
+  {n:"モーリタニア",c:"ヌアクショット",r:"africa"},{n:"カーボベルデ",c:"プライア",r:"africa"},
+  {n:"カメルーン",c:"ヤウンデ",r:"africa"},{n:"中央アフリカ",c:"バンギ",r:"africa"},
+  {n:"チャド",c:"ンジャメナ",r:"africa"},{n:"ガボン",c:"リーブルヴィル",r:"africa"},
+  {n:"コンゴ共和国",c:"ブラザビル",r:"africa"},{n:"コンゴ民主共和国",c:"キンシャサ",r:"africa"},
+  {n:"赤道ギニア",c:"マラボ",r:"africa"},{n:"サントメプリンシペ",c:"サントメ",r:"africa"},
+  {n:"アンゴラ",c:"ルアンダ",r:"africa"},{n:"ザンビア",c:"ルサカ",r:"africa"},{n:"ジンバブエ",c:"ハラレ",r:"africa"},
+  {n:"マラウイ",c:"リロングウェ",r:"africa"},{n:"モザンビーク",c:"マプト",r:"africa"},
+  {n:"ナミビア",c:"ウィントフック",r:"africa"},{n:"ボツワナ",c:"ハボローネ",r:"africa"},
+  {n:"南アフリカ",c:"プレトリア",r:"africa"},{n:"エスワティニ",c:"ムババーネ",r:"africa"},
+  {n:"レソト",c:"マセル",r:"africa"},{n:"マダガスカル",c:"アンタナナリボ",r:"africa"},
+  {n:"モーリシャス",c:"ポートルイス",r:"africa"},{n:"セーシェル",c:"ビクトリア",r:"africa"},
+  {n:"コモロ",c:"モロニ",r:"africa"}
+];
+
+// ===== 状態 =====
+const LS_HIST="caf_hist", LS_WRONG="caf_wrong";
+let history = JSON.parse(localStorage.getItem(LS_HIST)||"[]");
+let wrongCounts = JSON.parse(localStorage.getItem(LS_WRONG)||"{}");
+let queue = [];
+let wrongInSession = [];
+let qIdx = 0, qTotal = 0;
+let current = null;
+
+function saveHist(){ localStorage.setItem(LS_HIST,JSON.stringify(history.slice(-30))); localStorage.setItem(LS_WRONG,JSON.stringify(wrongCounts)); }
+
+function pickPool(){
+  const r = document.getElementById("region").value;
+  return r==="all" ? DATA : DATA.filter(d=>d.r===r);
+}
+
+function startSession(retryWrong){
+  const pool = pickPool();
+  let countOpt = parseInt(document.getElementById("count").value);
+  let q;
+  if(retryWrong){
+    if(wrongInSession.length===0){ alert("リトライ対象の誤答がありません。"); return; }
+    q = [...wrongInSession];
+  }else{
+    q = [...pool].sort(()=>Math.random()-0.5);
+    if(countOpt>0) q = q.slice(0,Math.min(countOpt,q.length));
+  }
+  queue = q;
+  qTotal = q.length;
+  qIdx = 0;
+  wrongInSession = [];
+  document.getElementById("qTotal").textContent = qTotal;
+  document.getElementById("retry").disabled = true;
+  nextQuestion();
+}
+
+function nextQuestion(){
+  if(queue.length===0){
+    document.getElementById("quiz").innerHTML = `<div class="text-center p-4"><p class="text-lg font-bold mb-2">セッション終了</p><p class="text-sm text-slate-600">${qTotal}問中 正解 ${qTotal-wrongInSession.length}問</p>${wrongInSession.length?`<p class="text-sm mt-2">「誤答リトライ」で復習できます。</p>`:""}</div>`;
+    document.getElementById("retry").disabled = wrongInSession.length===0;
+    return;
+  }
+  const ans = queue.shift();
+  qIdx++;
+  // 4択（同地域から選出）
+  const pool = DATA.filter(d=>d.r===ans.r && d!==ans);
+  const opts = [ans];
+  while(opts.length<4 && pool.length){
+    const c = pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+    if(!opts.find(o=>o.c===c.c)) opts.push(c);
+  }
+  opts.sort(()=>Math.random()-0.5);
+  current = { ans, opts };
+  render();
+  updateStats();
+}
+
+function render(){
+  const q = document.getElementById("quiz");
+  q.innerHTML = `
+    <div class="mb-3 text-center">
+      <p class="text-sm text-slate-500">第 ${qIdx} 問</p>
+      <p class="text-2xl font-bold my-2">${current.ans.n} の首都は？</p>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="選択肢">
+      ${current.opts.map((o,i)=>`<button class="choice-btn bg-slate-100 hover:bg-blue-100 border border-slate-300 rounded py-2 px-3 text-left text-sm" data-i="${i}" aria-label="選択肢${i+1}: ${o.c}">${o.c}</button>`).join("")}
+    </div>
+    <div id="fb" class="mt-3 text-center text-sm" aria-live="assertive"></div>
+    <div class="mt-3 text-center"><button id="next" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white rounded px-3 py-1.5 text-sm">次へ</button></div>
+  `;
+  q.querySelectorAll(".choice-btn").forEach(b=>b.addEventListener("click",()=>answer(parseInt(b.dataset.i))));
+  document.getElementById("next").addEventListener("click",nextQuestion);
+}
+
+function answer(i){
+  const chosen = current.opts[i];
+  const correct = chosen.c===current.ans.c;
+  const fb = document.getElementById("fb");
+  fb.textContent = correct ? `正解！ ${current.ans.n} → ${current.ans.c}` : `不正解。${current.ans.n} の首都は ${current.ans.c}（あなた: ${chosen.c}）`;
+  fb.className = "mt-3 text-center text-sm font-bold " + (correct?"text-emerald-600":"text-red-600");
+  history.push({n:current.ans.n, c:correct, t:Date.now()});
+  if(!correct){
+    wrongCounts[current.ans.n] = (wrongCounts[current.ans.n]||0)+1;
+    wrongInSession.push(current.ans);
+  }
+  saveHist();
+  document.querySelectorAll(".choice-btn").forEach(b=>b.disabled=true);
+  document.getElementById("next").classList.remove("hidden");
+  updateStats();
+}
+
+function updateStats(){
+  document.getElementById("qIdx").textContent = qIdx;
+  const recent = history.slice(-30);
+  const rate = recent.length ? Math.round(recent.filter(h=>h.c).length/recent.length*100)+"%" : "-";
+  document.getElementById("rate").textContent = rate;
+  const pct = qTotal ? Math.round(qIdx/qTotal*100) : 0;
+  document.getElementById("bar").style.width = pct+"%";
+  document.getElementById("bar-wrap").setAttribute("aria-valuenow", pct);
+  const weak = Object.entries(wrongCounts).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  document.getElementById("weak").innerHTML = weak.length ? weak.map(([n,c])=>`<li>${n}（${c}回）</li>`).join("") : `<li class="list-none text-slate-400">まだ誤答なし</li>`;
+  document.getElementById("history").innerHTML = history.slice(-30).reverse().map(h=>`<li class="${h.c?'text-emerald-700':'text-red-700'}">${h.c?'○':'×'} ${h.n}</li>`).join("");
+}
+
+document.getElementById("start").addEventListener("click",()=>startSession(false));
+document.getElementById("retry").addEventListener("click",()=>startSession(true));
+document.getElementById("reset").addEventListener("click",()=>{
+  if(confirm("履歴をリセットしますか？")){ history=[]; wrongCounts={}; saveHist(); updateStats(); }
+});
+updateStats();
+</script>
+</body>
+</html>
